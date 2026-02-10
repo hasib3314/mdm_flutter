@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "884914074194",
+    "project_id": "mdm-flutter",
+    "storage_bucket": "mdm-flutter.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884914074194:android:f06e0dd4f010076023258b",
+        "android_client_info": {
+          "package_name": "com.example.mdm_flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDENesrt4u-HUNoB1PK-XABbY7rFbxRyhc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

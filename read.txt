@@ -1,0 +1,378 @@
+MDM (Mobile Device Management) Flutter App - Implementation Plan                                                                                             │
+│                                                                                                                                                              │
+│ Context                                                                                                                                                      │
+│                                                                                                                                                              │
+│ You have 600 Android tablets that need to be managed centrally. The goal is to build a single Flutter app with Admin and User roles, using Firebase as the   │
+│ backend. Tablets must run in Kiosk mode (locked to your app only), and admins must be able to control devices remotely (lock, unlock, message, track         │
+│ location, etc.). The app must be uninstallable by users.                                                                                                     │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Architecture Overview                                                                                                                                        │
+│                                                                                                                                                              │
+│ ┌─────────────────────────────────────────────┐                                                                                                              │
+│ │              Firebase Backend                │                                                                                                             │
+│ │  ┌───────────┐ ┌─────┐ ┌────────────────┐  │                                                                                                               │
+│ │  │ Firestore  │ │ FCM │ │ Firebase Auth  │  │                                                                                                              │
+│ │  └───────────┘ └─────┘ └────────────────┘  │                                                                                                               │
+│ └─────────────────────────────────────────────┘                                                                                                              │
+│           ▲                    ▲                                                                                                                             │
+│           │                    │                                                                                                                             │
+│     ┌─────┴──────┐      ┌─────┴──────┐                                                                                                                       │
+│     │ Admin Panel │      │ User Panel │                                                                                                                      │
+│     │ (Phone/Tab) │      │ (600 Tabs) │                                                                                                                      │
+│     └────────────┘      └────────────┘                                                                                                                       │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 1: Project Setup & Firebase Configuration                                                                                                              │
+│                                                                                                                                                              │
+│ 1.1 Firebase Setup                                                                                                                                           │
+│                                                                                                                                                              │
+│ - Create Firebase project                                                                                                                                    │
+│ - Enable Firebase Auth (Email/Password)                                                                                                                      │
+│ - Create Firestore database                                                                                                                                  │
+│ - Enable FCM (Cloud Messaging)                                                                                                                               │
+│ - Add google-services.json to android/app/                                                                                                                   │
+│                                                                                                                                                              │
+│ 1.2 Dependencies (pubspec.yaml)                                                                                                                              │
+│                                                                                                                                                              │
+│ dependencies:                                                                                                                                                │
+│   # Firebase                                                                                                                                                 │
+│   firebase_core:                                                                                                                                             │
+│   firebase_auth:                                                                                                                                             │
+│   cloud_firestore:                                                                                                                                           │
+│   firebase_messaging:                                                                                                                                        │
+│                                                                                                                                                              │
+│   # Location                                                                                                                                                 │
+│   geolocator:                                                                                                                                                │
+│   geocoding:                                                                                                                                                 │
+│                                                                                                                                                              │
+│   # State Management                                                                                                                                         │
+│   provider: (or riverpod)                                                                                                                                    │
+│                                                                                                                                                              │
+│   # Device Info                                                                                                                                              │
+│   device_info_plus:                                                                                                                                          │
+│   package_info_plus:                                                                                                                                         │
+│                                                                                                                                                              │
+│   # Local Storage                                                                                                                                            │
+│   shared_preferences:                                                                                                                                        │
+│                                                                                                                                                              │
+│   # UI                                                                                                                                                       │
+│   google_maps_flutter:   # for admin to see device locations                                                                                                 │
+│   fl_chart:              # for dashboard stats                                                                                                               │
+│                                                                                                                                                              │
+│ 1.3 Folder Structure                                                                                                                                         │
+│                                                                                                                                                              │
+│ lib/                                                                                                                                                         │
+│ ├── main.dart                                                                                                                                                │
+│ ├── app.dart                                                                                                                                                 │
+│ ├── config/                                                                                                                                                  │
+│ │   ├── routes.dart                                                                                                                                          │
+│ │   └── theme.dart                                                                                                                                           │
+│ ├── models/                                                                                                                                                  │
+│ │   ├── user_model.dart                                                                                                                                      │
+│ │   ├── device_model.dart                                                                                                                                    │
+│ │   └── command_model.dart                                                                                                                                   │
+│ ├── services/                                                                                                                                                │
+│ │   ├── auth_service.dart                                                                                                                                    │
+│ │   ├── firestore_service.dart                                                                                                                               │
+│ │   ├── fcm_service.dart                                                                                                                                     │
+│ │   ├── location_service.dart                                                                                                                                │
+│ │   ├── device_admin_service.dart    # Android Device Admin                                                                                                  │
+│ │   └── kiosk_service.dart           # Lock Task Mode                                                                                                        │
+│ ├── providers/                                                                                                                                               │
+│ │   ├── auth_provider.dart                                                                                                                                   │
+│ │   ├── device_provider.dart                                                                                                                                 │
+│ │   └── admin_provider.dart                                                                                                                                  │
+│ ├── screens/                                                                                                                                                 │
+│ │   ├── auth/                                                                                                                                                │
+│ │   │   └── login_screen.dart                                                                                                                                │
+│ │   ├── admin/                                                                                                                                               │
+│ │   │   ├── admin_dashboard.dart                                                                                                                             │
+│ │   │   ├── device_list_screen.dart                                                                                                                          │
+│ │   │   ├── device_detail_screen.dart                                                                                                                        │
+│ │   │   ├── live_location_screen.dart                                                                                                                        │
+│ │   │   └── send_message_screen.dart                                                                                                                         │
+│ │   └── user/                                                                                                                                                │
+│ │       ├── user_home_screen.dart                                                                                                                            │
+│ │       └── user_profile_screen.dart                                                                                                                         │
+│ └── widgets/                                                                                                                                                 │
+│     ├── device_card.dart                                                                                                                                     │
+│     ├── status_indicator.dart                                                                                                                                │
+│     └── command_button.dart                                                                                                                                  │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 2: Firestore Database Design                                                                                                                           │
+│                                                                                                                                                              │
+│ Collections:                                                                                                                                                 │
+│                                                                                                                                                              │
+│ users collection:                                                                                                                                            │
+│ users/{uid}                                                                                                                                                  │
+│   - email: string                                                                                                                                            │
+│   - name: string                                                                                                                                             │
+│   - role: "admin" | "user"                                                                                                                                   │
+│   - deviceId: string (Android device ID)                                                                                                                     │
+│   - fcmToken: string                                                                                                                                         │
+│   - createdAt: timestamp                                                                                                                                     │
+│                                                                                                                                                              │
+│ devices collection:                                                                                                                                          │
+│ devices/{deviceId}                                                                                                                                           │
+│   - userId: string                                                                                                                                           │
+│   - deviceName: string                                                                                                                                       │
+│   - model: string                                                                                                                                            │
+│   - androidVersion: string                                                                                                                                   │
+│   - batteryLevel: int                                                                                                                                        │
+│   - isOnline: bool                                                                                                                                           │
+│   - isLocked: bool                                                                                                                                           │
+│   - lastSeen: timestamp                                                                                                                                      │
+│   - location: geopoint {lat, lng}                                                                                                                            │
+│   - locationUpdatedAt: timestamp                                                                                                                             │
+│   - appVersion: string                                                                                                                                       │
+│                                                                                                                                                              │
+│ commands collection (Admin → Device communication):                                                                                                          │
+│ commands/{commandId}                                                                                                                                         │
+│   - targetDeviceId: string                                                                                                                                   │
+│   - type: "lock" | "unlock" | "message" | "wipe" | "locate" | "ring"                                                                                         │
+│   - payload: map (e.g. {message: "Return tablet!"})                                                                                                          │
+│   - status: "pending" | "executed" | "failed"                                                                                                                │
+│   - createdAt: timestamp                                                                                                                                     │
+│   - executedAt: timestamp                                                                                                                                    │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 3: Authentication & Role Management                                                                                                                    │
+│                                                                                                                                                              │
+│ 3.1 Login Flow                                                                                                                                               │
+│                                                                                                                                                              │
+│ - Single login screen → Firebase Auth                                                                                                                        │
+│ - After login, check users/{uid}.role                                                                                                                        │
+│   - If admin → Navigate to Admin Dashboard                                                                                                                   │
+│   - If user → Navigate to User Home + Enable Kiosk Mode                                                                                                      │
+│                                                                                                                                                              │
+│ 3.2 Admin Registration                                                                                                                                       │
+│                                                                                                                                                              │
+│ - First admin created manually in Firebase Console                                                                                                           │
+│ - Admin can register new users from Admin Panel                                                                                                              │
+│ - When registering user, admin assigns a device ID                                                                                                           │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 4: User Panel (Tablet Side)                                                                                                                            │
+│                                                                                                                                                              │
+│ 4.1 Core Features                                                                                                                                            │
+│                                                                                                                                                              │
+│ - Login → auto-enter Kiosk mode                                                                                                                              │
+│ - Show assigned tasks/content (whatever the user should use)                                                                                                 │
+│ - Background services running:                                                                                                                               │
+│   - Location reporting every 5 minutes → Firestore                                                                                                           │
+│   - FCM listener for admin commands                                                                                                                          │
+│   - Device status reporting (battery, online status)                                                                                                         │
+│   - Heartbeat every 1 min → update lastSeen                                                                                                                  │
+│                                                                                                                                                              │
+│ 4.2 FCM Command Handler                                                                                                                                      │
+│                                                                                                                                                              │
+│ When FCM message received, execute based on type:                                                                                                            │
+│ - lock → Lock screen, show "Device Locked by Admin"                                                                                                          │
+│ - unlock → Remove lock screen                                                                                                                                │
+│ - message → Show alert dialog with admin message                                                                                                             │
+│ - locate → Immediately send current GPS to Firestore                                                                                                         │
+│ - ring → Play alarm sound at max volume                                                                                                                      │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 5: Admin Panel                                                                                                                                         │
+│                                                                                                                                                              │
+│ 5.1 Admin Dashboard                                                                                                                                          │
+│                                                                                                                                                              │
+│ - Total devices: 600                                                                                                                                         │
+│ - Online/Offline count                                                                                                                                       │
+│ - Battery alerts (< 20%)                                                                                                                                     │
+│ - Recent activities                                                                                                                                          │
+│                                                                                                                                                              │
+│ 5.2 Device List                                                                                                                                              │
+│                                                                                                                                                              │
+│ - Searchable list of all 600 devices                                                                                                                         │
+│ - Show: device name, user, status (online/offline/locked), battery, last seen                                                                                │
+│ - Filter by: online, offline, locked, low battery                                                                                                            │
+│                                                                                                                                                              │
+│ 5.3 Device Detail Screen                                                                                                                                     │
+│                                                                                                                                                              │
+│ - Full device info (model, Android version, app version)                                                                                                     │
+│ - User info                                                                                                                                                  │
+│ - Current location on map                                                                                                                                    │
+│ - Location history                                                                                                                                           │
+│ - Action buttons:                                                                                                                                            │
+│   - 🔒 Lock Device                                                                                                                                           │
+│   - 🔓 Unlock Device                                                                                                                                         │
+│   - 📩 Send Message                                                                                                                                          │
+│   - 📍 Request Location                                                                                                                                      │
+│   - 🔔 Ring Device                                                                                                                                           │
+│   - 🗺️ View Live Location                                                                                                                                    │
+│                                                                                                                                                              │
+│ 5.4 Live Location Map                                                                                                                                        │
+│                                                                                                                                                              │
+│ - Google Map showing all 600 devices as markers                                                                                                              │
+│ - Click marker → show device info                                                                                                                            │
+│ - Real-time updates from Firestore                                                                                                                           │
+│                                                                                                                                                              │
+│ 5.5 Bulk Actions                                                                                                                                             │
+│                                                                                                                                                              │
+│ - Select multiple devices → Lock all / Unlock all / Message all                                                                                              │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 6: Kiosk Mode & Device Security (CRITICAL)                                                                                                             │
+│                                                                                                                                                              │
+│ 6.1 Android Kiosk Mode (Lock Task Mode)                                                                                                                      │
+│                                                                                                                                                              │
+│ This is the most important security feature. Implementation via Android Device Admin API + Lock Task Mode:                                                   │
+│                                                                                                                                                              │
+│ android/app/src/main/kotlin/.../DeviceAdminReceiver.kt                                                                                                       │
+│ - Register as Device Owner (via ADB during initial setup)                                                                                                    │
+│ - Enable Lock Task Mode → tablet ONLY runs your app                                                                                                          │
+│ - Disable: status bar, notifications, home button, recent apps, power button menu                                                                            │
+│                                                                                                                                                              │
+│ Setup command (one-time per tablet via ADB):                                                                                                                 │
+│ adb shell dpm set-device-owner com.yourapp/.DeviceAdminReceiver                                                                                              │
+│                                                                                                                                                              │
+│ 6.2 What Kiosk Mode Blocks                                                                                                                                   │
+│                                                                                                                                                              │
+│ - ✅ Home button → blocked                                                                                                                                   │
+│ - ✅ Recent apps → blocked                                                                                                                                   │
+│ - ✅ Status bar pull-down → blocked                                                                                                                          │
+│ - ✅ Power button (short press) → blocked                                                                                                                    │
+│ - ✅ Settings access → blocked                                                                                                                               │
+│ - ✅ App install/uninstall → blocked                                                                                                                         │
+│ - ✅ USB debugging → can be disabled                                                                                                                         │
+│ - ✅ Factory reset → can be blocked via Device Owner                                                                                                         │
+│                                                                                                                                                              │
+│ 6.3 Prevent App Uninstall                                                                                                                                    │
+│                                                                                                                                                              │
+│ - As Device Owner, your app CANNOT be uninstalled                                                                                                            │
+│ - User cannot access Settings                                                                                                                                │
+│ - User cannot access Play Store                                                                                                                              │
+│ - Only admin can remotely update/remove the app                                                                                                              │
+│                                                                                                                                                              │
+│ 6.4 Platform Channel (Flutter ↔ Android Native)                                                                                                              │
+│                                                                                                                                                              │
+│ // Dart side                                                                                                                                                 │
+│ static const platform = MethodChannel('com.yourapp/mdm');                                                                                                    │
+│                                                                                                                                                              │
+│ // Lock device                                                                                                                                               │
+│ await platform.invokeMethod('lockDevice');                                                                                                                   │
+│ // Enable kiosk                                                                                                                                              │
+│ await platform.invokeMethod('startKioskMode');                                                                                                               │
+│ // Disable kiosk (admin only)                                                                                                                                │
+│ await platform.invokeMethod('stopKioskMode');                                                                                                                │
+│                                                                                                                                                              │
+│ // Android side - handles all device admin operations                                                                                                        │
+│ class MdmMethodChannel : MethodChannel.MethodCallHandler {                                                                                                   │
+│     "startKioskMode" → startLockTask()                                                                                                                       │
+│     "stopKioskMode" → stopLockTask()                                                                                                                         │
+│     "lockDevice" → lock screen via DevicePolicyManager                                                                                                       │
+│     "unlockDevice" → remove lock                                                                                                                             │
+│     "disableStatusBar" → ...                                                                                                                                 │
+│     "getDeviceInfo" → return device details                                                                                                                  │
+│ }                                                                                                                                                            │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 7: FCM Implementation                                                                                                                                  │
+│                                                                                                                                                              │
+│ 7.1 Token Management                                                                                                                                         │
+│                                                                                                                                                              │
+│ - On user login → get FCM token → save to Firestore users/{uid}.fcmToken                                                                                     │
+│ - On token refresh → update Firestore                                                                                                                        │
+│                                                                                                                                                              │
+│ 7.2 Sending Commands (Admin → Device)                                                                                                                        │
+│                                                                                                                                                              │
+│ Admin Panel sends command:                                                                                                                                   │
+│ 1. Write to commands collection                                                                                                                              │
+│ 2. Send FCM to target device's token with command data                                                                                                       │
+│                                                                                                                                                              │
+│ FCM Payload:                                                                                                                                                 │
+│ {                                                                                                                                                            │
+│   "to": "<device_fcm_token>",                                                                                                                                │
+│   "data": {                                                                                                                                                  │
+│     "command": "lock",                                                                                                                                       │
+│     "payload": "{}"                                                                                                                                          │
+│   },                                                                                                                                                         │
+│   "priority": "high"                                                                                                                                         │
+│ }                                                                                                                                                            │
+│                                                                                                                                                              │
+│ 7.3 Receiving Commands (Device Side)                                                                                                                         │
+│                                                                                                                                                              │
+│ - FirebaseMessaging.onMessage → handle in foreground                                                                                                         │
+│ - FirebaseMessaging.onBackgroundMessage → handle in background                                                                                               │
+│ - Parse command → execute via Platform Channel → update command status in Firestore                                                                          │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 8: Location Tracking                                                                                                                                   │
+│                                                                                                                                                              │
+│ 8.1 User Side                                                                                                                                                │
+│                                                                                                                                                              │
+│ - Request location permission on first login (mandatory for kiosk)                                                                                           │
+│ - Background location service → every 5 min update Firestore                                                                                                 │
+│ - On locate command → immediately send current location                                                                                                      │
+│                                                                                                                                                              │
+│ 8.2 Admin Side                                                                                                                                               │
+│                                                                                                                                                              │
+│ - View single device location on map                                                                                                                         │
+│ - View ALL devices on a single map                                                                                                                           │
+│ - Location history (optional - store in subcollection)                                                                                                       │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Phase 9: Tablet Initial Setup Process (for 600 tablets)                                                                                                      │
+│                                                                                                                                                              │
+│ For each tablet, ONE-TIME setup:                                                                                                                             │
+│ 1. Enable Developer Options → USB Debugging                                                                                                                  │
+│ 2. Connect via USB                                                                                                                                           │
+│ 3. Install APK: adb install mdm_app.apk                                                                                                                      │
+│ 4. Set as Device Owner: adb shell dpm set-device-owner com.yourapp/.DeviceAdminReceiver                                                                      │
+│ 5. Open app → Login with pre-created user credentials                                                                                                        │
+│ 6. App auto-enters Kiosk mode                                                                                                                                │
+│ 7. Disable USB debugging: adb shell settings put global adb_enabled 0                                                                                        │
+│                                                                                                                                                              │
+│ Tip: Create a batch script to automate steps 2-7 for faster deployment of 600 tablets.                                                                       │
+│                                                                                                                                                              │
+│ ---                                                                                                                                                          │
+│ Implementation Order (Step by Step)                                                                                                                          │
+│ ┌──────┬───────────────────────────────────┬──────────┐                                                                                                      │
+│ │ Step │               Task                │ Priority │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 1    │ Firebase setup + Auth + Firestore │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 2    │ Login screen with role routing    │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 3    │ Firestore models & services       │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 4    │ Admin Dashboard (basic)           │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 5    │ Device registration & listing     │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 6    │ Kiosk Mode (Android native)       │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 7    │ FCM setup + command system        │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 8    │ Lock/Unlock via FCM               │ 🔴 HIGH  │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 9    │ Location tracking (user side)     │ 🟡 MED   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 10   │ Location map (admin side)         │ 🟡 MED   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 11   │ Send message to device            │ 🟡 MED   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 12   │ Device info reporting             │ 🟡 MED   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 13   │ Bulk actions                      │ 🟢 LOW   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 14   │ Dashboard charts/stats            │ 🟢 LOW   │                                                                                                      │
+│ ├──────┼───────────────────────────────────┼──────────┤                                                                                                      │
+│ │ 15   │ Location history                  │ 🟢 LOW   │                                                                                                      │
+│ └──────┴───────────────────────────────────┴──────────┘                                                                                                      │
+│ ---                                                                                                                                                          │
+│ Verification / Testing Plan                                                                                                                                  │
+│                                                                                                                                                              │
+│ 1. Auth: Login as admin → see admin panel. Login as user → see user panel                                                                                    │
+│ 2. Kiosk: User login → home/recent/status bar all disabled                                                                                                   │
+│ 3. Uninstall protection: Try to uninstall app from device → should fail                                                                                      │
+│ 4. FCM Lock: Admin sends lock → device locks within seconds                                                                                                  │
+│ 5. FCM Unlock: Admin sends unlock → device unlocks                                                                                                           │
+│ 6. FCM Message: Admin sends message → device shows alert                                                                                                     │
+│ 7. Location: Admin requests location → device sends GPS → shows on map                                                                                       │
+│ 8. Offline: Device goes offline → admin sees "offline" status                                                                                                │
+│ 9. Battery: Device battery low → shows in admin panel
